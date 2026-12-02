@@ -196,7 +196,18 @@ describe('magazine reader workflows', () => {
     expect(container.textContent).toContain('Comments mounted');
   });
 
-  test.each([{ Hidden: true }, { PublishDate: '9999-01-01T00:00:00Z' }])('does not render an excluded review through the direct context fallback %#', async fields => {
+  test('renders a published hidden review directly without adding it to the catalogue', async () => {
+    state.context = item(99, { Hidden: true, Body: '<p>Directly accessible review</p>' });
+    expect(publishedItems([state.context], siteRoot)).toEqual([]);
+    await render(<MagazineArticle />);
+    expect(container.querySelector('.rm-article-body').textContent).toContain('Directly accessible review');
+  });
+
+  test.each([
+    { Hidden: true, PublishDate: '9999-01-01T00:00:00Z' },
+    { Hidden: true, Path: '/Root/Content/Other/review' },
+    { PublishDate: '9999-01-01T00:00:00Z' },
+  ])('does not render an unpublished or out-of-scope review through the direct context fallback %#', async fields => {
     state.context = item(99, { ...fields, Body: '<p>Unpublished secret body</p>' });
     state.stories = []; state.articles = [];
     await render(<MagazineArticle />);

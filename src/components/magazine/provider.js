@@ -89,6 +89,9 @@ export function MagazineProvider({ context, widgets, children }) {
     categories,
     articles, stories: articles.filter(item => (!newsRoot || !item.Path.startsWith(newsRoot + '/')) &&
       (!configuredCategories.length || categories.some(category => item.Path.startsWith(category.Path + '/')))),
-    routeFor: role => contentRoute(oneReference(expanded[role])) };
+    routeFor: role => {
+      const target = oneReference(expanded[role]);
+      return isHidden(target) ? '' : contentRoute(target);
+    } };
   return <MagazineContext.Provider value={value}>{children}</MagazineContext.Provider>;
 }

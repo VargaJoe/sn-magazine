@@ -7,7 +7,7 @@ import { annotationFor, seriesName, sequenceNumber, categoryFor, groupByYear, se
 import { Heading, Status, SmartLink, Cover, Card, Metadata, Breadcrumb, PageHeading, categoryColour } from './primitives';
 import { articleBody, safeLink } from './body';
 import DisqusCommentsWidget from '../widgets/manual-plugin-disqus';
-import { publicationTime } from '../../page-meta';
+import { isPublishedArticle, publicationTime } from '../../page-meta';
 import { MagazineBrand } from './branding';
 import { createPortal } from 'react-dom';
 import { initialReaderHeader } from './initial-header';
@@ -265,9 +265,13 @@ export function editorialRecommendations(current, articles, editorial, source) {
 
 export function MagazineArticle(props) {
   const state = useMagazine();
-  const current = publishedItems([...(state.articles || []), ...(state.stories || [])], state.root || process.env.REACT_APP_DATA_PATH)
-    .find(item => item.Id === state.context.Id);
   if (state.loading || state.error) return <Status loading={state.loading} error={state.error} />;
+  const { context } = state;
+  const root = state.root || process.env.REACT_APP_DATA_PATH;
+  const listed = publishedItems([...(state.articles || []), ...(state.stories || [])], root)
+    .find(item => item.Id === context?.Id);
+  const direct = isHidden(context) && contentRoute(context, root) && isPublishedArticle(context, Date.now()) ? context : null;
+  const current = listed || direct;
   if (!current) return <section className="rm-section"><h1>Az ismertető nem érhető el</h1><Link to="/">Főoldal</Link></section>;
   return <MagazineArticleContent {...props} current={current} />;
 }
