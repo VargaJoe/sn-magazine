@@ -1,8 +1,6 @@
 import { contentRoute, isHidden, plainText, references } from '../editorial/repository';
-import { publicationTime } from '../../page-meta';
+import { isPublishedArticle, publicationTime } from '../../page-meta';
 
-const articleTypes = new Set(['LeisureArticle', 'LeisureBookReview', 'LeisureTvReview',
-  'LeisureGameReview', 'LeisureAnimeReview', 'LeisureMangaReview']);
 const collator = new Intl.Collator('hu', { sensitivity: 'base', numeric: true });
 const text = value => plainText(typeof value === 'string' ? value : '').normalize('NFC');
 const nameOf = item => text(item?.DisplayName || item?.Title || item?.Name);
@@ -60,12 +58,8 @@ export function sequenceNumber(item, annotations = [], mode = 'publisher') {
 }
 
 export function publishedItems(items, root, now = Date.now()) {
-  return uniqueItems(items).filter(item => {
-    const time = timeOf(item);
-    const year = time === null ? null : new Date(time).getUTCFullYear();
-    return articleTypes.has(item.Type) && !isHidden(item) && !hasTechnicalPath(item) &&
-      !!contentRoute(item, root) && time !== null && year > 1 && year < 9999 && time <= now;
-  });
+  return uniqueItems(items).filter(item => isPublishedArticle(item, now) && !isHidden(item) &&
+    !hasTechnicalPath(item) && !!contentRoute(item, root));
 }
 
 export function visibleHubs(items, root = process.env.REACT_APP_DATA_PATH) {

@@ -219,7 +219,9 @@ export function createEditorialLayer({ root, editorialRoot, items = [], collecti
       const collection = canonicalCollection(value);
       if (!collection) return emptyView();
       const candidateHub = canonicalCollection(hub);
-      const poolRoot = candidateHub && (candidateHub === collection || ancestors(collection).includes(candidateHub)) ? candidateHub : collection;
+      // Curated subsets have their own entries. Alternative orders share the hub's pool.
+      const poolRoot = choice(collection.Kind) !== 'curated' && candidateHub &&
+        (candidateHub === collection || ancestors(collection).includes(candidateHub)) ? candidateHub : collection;
       const rows = poolFor(poolRoot).map(item => rowFor(item, collection));
       const compareRows = (a, b) => {
         if (sort === 'title') return compareTitle(a.item, b.item);

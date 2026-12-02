@@ -37,12 +37,13 @@ export function Metadata({ item }) {
 }
 export function Card({ item, featured = false, book = false, compact = false }) {
   const href = contentRoute(item);
+  const subtitle = plainText(item.Subtitle);
   const excerpt = plainText(item.Lead) || plainText(item.Description) || articleTeaser(item.Body);
   return <article className={featured ? 'rm-feature' : book ? 'rm-book' : compact ? 'rm-card rm-card-compact' : 'rm-card'}>
     <Link className={featured ? 'rm-feature-media' : 'rm-card-media'} to={href} tabIndex="-1" aria-hidden="true"><Cover item={item} /></Link>
     <div className={featured ? 'rm-feature-body' : 'rm-card-body'}><Metadata item={item} />
       <h3 className="rm-title"><Link to={href}>{plainText(item.DisplayName)}</Link></h3>
-      {featured && plainText(item.Subtitle) && <p className="rm-subtitle">{plainText(item.Subtitle)}</p>}
+      {subtitle && <p className="rm-subtitle">{subtitle}</p>}
       {!book && excerpt && <p className="rm-excerpt">{excerpt}</p>}
       {featured && <Link className="rm-action" to={href}>Elolvasom →</Link>}
     </div>

@@ -54,6 +54,19 @@ test('selected child keeps parent-only and sibling members unplaced, and never b
   expect(model.collectionView(child.Id).totalItems).toBe(1);
 });
 
+test('a selected curated subset uses only its own pool in both ordering and publication views', () => {
+  const hub = collection(100, { Kind: ['series'], OrderMode: ['unordered'] });
+  const child = collection(101, { Kind: ['curated'], ParentCollection: hub });
+  const first = item(1); const second = item(2);
+  const model = layer({ items: [first, second], collections: [hub, child],
+    memberships: [membership(201, first, hub, 0), membership(202, second, child, 1)] });
+
+  expect(rowIds(model.collectionView(hub).rows).sort()).toEqual([1, 2]);
+  expect(rowIds(model.collectionView(child, { hub }).placed)).toEqual([2]);
+  expect(model.collectionView(child, { hub }).unplaced).toEqual([]);
+  expect(rowIds(model.collectionView(child, { hub, mode: 'publication' }).rows)).toEqual([2]);
+});
+
 test('future, hidden, technical, wrong-type and foreign reviews never reach links, counts or placeholder state', () => {
   const entry = item(1); const group = collection(100);
   const good = review(10);

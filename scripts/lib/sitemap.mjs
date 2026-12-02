@@ -63,6 +63,8 @@ function visibility(content, root, now, hiddenPaths, profileLinks = new Map()) {
   }
   if (['SoftLink', 'Banner'].includes(content.Type) ||
       (typeof content.Url === 'string' && content.Url.trim())) return { reason: 'external-link' };
+  if (typeof content.MetaRobots === 'string' &&
+      /(?:^|[\s,])(?:noindex|none)(?:$|[\s,])/i.test(content.MetaRobots)) return { reason: 'noindex' };
   const hasPublishDate = content.PublishDate !== undefined && content.PublishDate !== null && content.PublishDate !== '' &&
     !(typeof content.PublishDate === 'string' && content.PublishDate.trim() === '');
   const parsed = hasPublishDate ? repositoryDate(content.PublishDate) : null;
@@ -98,7 +100,7 @@ async function loadContents(configuration, fetchImpl, signal, hiddenOnly = false
     const url = new URL(`${api}/OData.svc/Root/Content`);
     const selection = hiddenOnly ? '+Hidden:1' : `+Hidden:0 -TypeIs:File -TypeIs:SystemFolder -TypeIs:${widgetType}`;
     url.searchParams.set('query', `${custom.query ?? `+InTree:${JSON.stringify(root)} ${selection}`} .SORT:Id .TOP:${PAGE_SIZE} .SKIP:${contents.length}`);
-    url.searchParams.set('$select', custom.select ?? (hiddenOnly ? 'Id,Path,Type,Hidden,IsFolder' : 'Id,Path,Type,Hidden,IsFolder,ModificationDate,PublishDate,DisplayZone,Url'));
+    url.searchParams.set('$select', custom.select ?? (hiddenOnly ? 'Id,Path,Type,Hidden,IsFolder' : 'Id,Path,Type,Hidden,IsFolder,ModificationDate,PublishDate,MetaRobots,DisplayZone,Url'));
     if (custom.expand) url.searchParams.set('$expand', custom.expand);
     url.searchParams.set('$inlinecount', 'allpages');
     url.searchParams.set('metadata', 'no');
