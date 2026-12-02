@@ -19,10 +19,13 @@ const queryIds = (query, field) => new RegExp(`\\+${field}:\\(([\\d ]+)\\)`).exe
 const requestType = request => /\+Type:(\w+)/.exec(request.oDataOptions.query)?.[1];
 const empty = () => ({ EditorialItem: [], EditorialCollection: [], EditorialMembership: [], EditorialAnnotation: [] });
 const options = fields => ({ root, editorialRoot, articles: [], categories: [], ...fields });
-function repository(data = empty(), { maxPageSize = 200, count } = {}) {
+function repository(data = empty(), { maxPageSize = 200, count, honorVisibilityFilter = true } = {}) {
   return { loadCollection: jest.fn(request => {
     const { query, skip, top } = request.oDataOptions;
     let values = data[requestType(request)] || [];
+    if (honorVisibilityFilter && query.includes('+Hidden:0')) {
+      values = values.filter(node => node.Hidden !== true);
+    }
     ['Item', 'Collection', 'Target'].forEach(field => {
       const allowed = queryIds(query, field);
       if (allowed.length) values = values.filter(node => refs(node[field]).some(ref => allowed.includes(Number(ref.Id))));
@@ -57,14 +60,29 @@ test.each(['string', 'object', 'array', 'results'])('loads an explicit %s editor
   expect(JSON.stringify(result)).not.toContain('PrivateNote');
   const itemRequest = callsFor(repo, 'EditorialItem')[0];
   expect(itemRequest.path).toBe(editorialRoot);
-  expect(itemRequest.oDataOptions.query).toBe(`+InTree:${JSON.stringify(editorialRoot)} +Type:EditorialItem +IsListed:true`);
+  expect(itemRequest.oDataOptions.query).toBe(`+InTree:${JSON.stringify(editorialRoot)} +Type:EditorialItem +Hidden:0 +IsListed:true`);
   expect(itemRequest.oDataOptions).toMatchObject({ top: 200, skip: 0, orderby: [['Id', 'asc']],
     expand: ['ParentItem'], enableautofilters: 'on', enablelifespanfilter: 'on', metadata: 'no' });
   expect(itemRequest.oDataOptions.select).toEqual(expect.arrayContaining(['Id', 'PublisherLabel', 'ParentItem/Id', 'ParentItem/IsListed']));
   expect(itemRequest.oDataOptions.select).not.toContain('PrivateNote');
   expect(callsFor(repo, 'EditorialMembership')[0].oDataOptions.query).toContain('+Item:(1) +Collection:(100)');
   expect(callsFor(repo, 'EditorialAnnotation')[0]).toMatchObject({ path: root, oDataOptions: {
-    query: `+InTree:${JSON.stringify(root)} +Type:EditorialAnnotation +Target:(10)`, expand: ['Target', 'Items'] } });
+    query: `+InTree:${JSON.stringify(root)} +Type:EditorialAnnotation +Hidden:0 +Target:(10)`, expand: ['Target', 'Items'] } });
+});
+
+test('excludes hidden editorial records before validating the remaining catalogue', async () => {
+  const { first, group, article, data } = fixture();
+  data.EditorialItem.push(item(2, { Hidden: true }));
+  data.EditorialCollection.push(collection(101, { Hidden: true }));
+  data.EditorialMembership.push(membership(201, first, group, { Hidden: true }));
+  data.EditorialAnnotation.push(annotation(301, article, first, { Hidden: true }));
+
+  const result = await loadEditorialData(repository(data), options({ articles: [article] }));
+
+  expect(result.items.map(node => node.Id)).toEqual([1]);
+  expect(result.collections.map(node => node.Id)).toEqual([100]);
+  expect(result.memberships.map(node => node.Id)).toEqual([200]);
+  expect(result.annotations.map(node => node.Id)).toEqual([300]);
 });
 
 test('does not query memberships without both canonical listed endpoint sets, or annotations without visible targets', async () => {
@@ -182,7 +200,7 @@ test.each([
   item(1, { Hidden: true }), item(1, { IsListed: false }), item(1, { Type: 'MediaItem' }),
   item(1, { Id: undefined }), item(1, { Path: `${root}-other/(editorial)/item` }),
 ])('rejects a server response that violates the typed listed metadata scope %#', async node => {
-  const repo = repository({ ...empty(), EditorialItem: [node] });
+  const repo = repository({ ...empty(), EditorialItem: [node] }, { honorVisibilityFilter: false });
   await expect(loadEditorialData(repo, options())).rejects.toThrow('Invalid editorial page');
 });
 

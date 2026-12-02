@@ -122,7 +122,7 @@ export async function loadEditorialData(repo, { root, editorialRoot, articles = 
       if (target.length > LIMIT) throw Error('Editorial catalogue limit reached');
     });
   }
-  const queryFor = (queryRoot, type) => `+InTree:${JSON.stringify(queryRoot)} +Type:${type}`;
+  const queryFor = (queryRoot, type) => `+InTree:${JSON.stringify(queryRoot)} +Type:${type} +Hidden:0`;
   try {
     const [items, collections] = await Promise.all(['EditorialItem', 'EditorialCollection'].map(type =>
       loadPages(type, `${queryFor(path, type)} +IsListed:true`, path)));
