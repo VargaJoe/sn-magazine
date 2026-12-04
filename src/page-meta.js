@@ -3,6 +3,8 @@ const text = value => {
   const trimmed = value.trim();
   return /^(undefined|null|W3\.CSS Template)$/i.test(trimmed) ? '' : trimmed;
 };
+const articleTypes = new Set(['LeisureArticle', 'LeisureBookReview', 'LeisureTvReview',
+  'LeisureGameReview', 'LeisureAnimeReview', 'LeisureMangaReview']);
 
 // The existing site configuration is the SenseNet Workspace, expanded with
 // the route content. No second site-name registry or hostname mapping.
@@ -49,6 +51,14 @@ export function publicationTime(value) {
   return !Number.isFinite(time) || Number.isNaN(date.getTime()) || date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999 ? null : time;
 }
 
+export function isPublishedArticle(item, now) {
+  if (!articleTypes.has(item?.Type)) return false;
+  const time = publicationTime(item.PublishDate);
+  if (time === null || time > now) return false;
+  const year = new Date(time).getUTCFullYear();
+  return year > 1 && year < 9999;
+}
+
 export function buildPageMetadata(context, page, dataPath, now = Date.now()) {
   if (!context) return { title: '', description: '', robots: '' };
   const first = (...values) => {
@@ -59,10 +69,13 @@ export function buildPageMetadata(context, page, dataPath, now = Date.now()) {
     return '';
   };
   const publishTime = publicationTime(context.PublishDate);
+  const hidden = [true, 1, '1', 'true'].includes(context.Hidden);
+  const scheduled = publishTime !== null && publishTime > now;
+  const unpublishedArticle = articleTypes.has(context.Type) && !isPublishedArticle(context, now);
   return {
     title: first(context.MetaTitle, page?.MetaTitle) || buildPageTitle(context, dataPath),
     description: first(context.MetaDescription, page?.MetaDescription,
       context.Description, context.Workspace?.Description),
-    robots: publishTime !== null && publishTime > now ? 'noindex, follow' : first(context.MetaRobots, page?.MetaRobots),
+    robots: hidden || scheduled || unpublishedArticle ? 'noindex, nofollow' : first(context.MetaRobots, page?.MetaRobots),
   };
 }

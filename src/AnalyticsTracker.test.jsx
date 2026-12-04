@@ -183,9 +183,9 @@ describe('resolved page analytics', () => {
     jest.useFakeTimers().setSystemTime(now);
     const scheduled = Object.freeze({ ...article, MetaRobots, PublishDate: new Date(now + 1000).toISOString() });
     await render(scheduled, '/books/review', { page });
-    expect([...document.querySelectorAll('meta[name="robots"]')].map(node => node.content)).toEqual(['noindex, follow']);
+    expect([...document.querySelectorAll('meta[name="robots"]')].map(node => node.content)).toEqual(['noindex, nofollow']);
     await act(async () => jest.advanceTimersByTime(999));
-    expect(document.querySelector('meta[name="robots"]').content).toBe('noindex, follow');
+    expect(document.querySelector('meta[name="robots"]').content).toBe('noindex, nofollow');
     await act(async () => jest.advanceTimersByTime(1));
     expect(document.querySelector('meta[name="robots"]')?.content ?? null).toBe(expected);
     expect(window.dataLayer).toHaveLength(1);
@@ -199,7 +199,7 @@ describe('resolved page analytics', () => {
     jest.useFakeTimers().setSystemTime(now);
     await render({ ...article, MetaRobots: 'index, follow', PublishDate: `/Date(${now + timerLimit + 1000})/` });
     await act(async () => jest.advanceTimersByTime(timerLimit));
-    expect(document.querySelector('meta[name="robots"]').content).toBe('noindex, follow');
+    expect(document.querySelector('meta[name="robots"]').content).toBe('noindex, nofollow');
     await act(async () => jest.advanceTimersByTime(1000));
     expect(document.querySelector('meta[name="robots"]').content).toBe('index, follow');
     expect(window.dataLayer).toHaveLength(1);

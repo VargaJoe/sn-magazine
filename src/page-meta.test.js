@@ -54,6 +54,17 @@ it('does not publish Layout metadata while its context has not resolved', () => 
   expect(buildPageMetadata(null, page, dataPath)).toEqual({ title: '', description: '', robots: '' });
 });
 
+it.each([true, 1, '1', 'true'])('keeps hidden content out of the index and link following: %j', Hidden => {
+  const hidden = { ...context, Hidden, PublishDate: '2025-03-10T00:00:00Z', MetaRobots: 'index, follow' };
+  expect(buildPageMetadata(hidden, page, dataPath).robots).toBe('noindex, nofollow');
+});
+
+it.each([undefined, '', 'not-a-date', '0001-01-01T00:00:00Z'])
+  ('uses the reader publication rule for an article without a release date: %j', PublishDate => {
+    const article = { ...context, Type: 'LeisureArticle', PublishDate, MetaRobots: 'index, follow' };
+    expect(buildPageMetadata(article, page, dataPath).robots).toBe('noindex, nofollow');
+  });
+
 describe('scheduled publication robots', () => {
   const now = Date.parse('2026-11-02T12:00:00Z');
   const future = '2026-11-02T12:00:00.001Z';
@@ -63,7 +74,7 @@ describe('scheduled publication robots', () => {
       const scheduled = Object.freeze({ ...context, PublishDate: future, MetaRobots });
       const layout = Object.freeze({ ...page, MetaRobots: 'all' });
       expect(buildPageMetadata(scheduled, layout, dataPath, now)).toEqual({
-        title: 'Layout title', description: 'Layout description', robots: 'noindex, follow',
+        title: 'Layout title', description: 'Layout description', robots: 'noindex, nofollow',
       });
       expect(scheduled.MetaRobots).toBe(MetaRobots);
       expect(scheduled.PublishDate).toBe(future);
@@ -78,7 +89,7 @@ describe('scheduled publication robots', () => {
     `/Date(${now}+0100)/`,
   ])('restores the field at the exact publication instant: %s', PublishDate => {
     const scheduled = { ...context, PublishDate, MetaRobots: 'index, follow' };
-    expect(buildPageMetadata(scheduled, page, dataPath, now - 1).robots).toBe('noindex, follow');
+    expect(buildPageMetadata(scheduled, page, dataPath, now - 1).robots).toBe('noindex, nofollow');
     expect(buildPageMetadata(scheduled, page, dataPath, now).robots).toBe('index, follow');
     expect(buildPageMetadata(scheduled, page, dataPath, now + 1).robots).toBe('index, follow');
   });
