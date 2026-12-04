@@ -95,6 +95,11 @@ those native denials.
   unique listed subjects. Neither caption claims a complete series.
 - Missing reviews have a readable placeholder, without a fabricated link.
   Previous/next navigation retains an immediate known unreviewed neighbour.
+- The article's “A cikkben bemutatott művek” block shows all canonical listed
+  subjects when there are several. A lone subject appears only with a visible,
+  listed collection membership, including one with a `NumberLabel` and unknown
+  position. Hidden or unlisted collections and their labels do not count;
+  keeping the CMS membership lets the block return when the collection is shown.
 - Duplicate positions display a conflict and disable ambiguous neighbours.
   Duplicate memberships, duplicate review annotations, identity collisions
   and parent cycles reject the graph rather than picking a record.
