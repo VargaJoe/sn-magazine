@@ -44,6 +44,28 @@ const fixture = () => {
 beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(now));
 afterEach(() => jest.restoreAllMocks());
 
+test('starts independent item/collection requests before the catalogue resolves, then validates article targets', async () => {
+  const { article, data } = fixture();
+  const repo = repository(data);
+  let resolve;
+  const catalogue = new Promise(done => { resolve = done; });
+  const loading = loadEditorialData(repo, options({ catalogue }));
+  expect(callsFor(repo, 'EditorialItem')).toHaveLength(1);
+  expect(callsFor(repo, 'EditorialCollection')).toHaveLength(1);
+  expect(callsFor(repo, 'EditorialAnnotation')).toHaveLength(0);
+  resolve([article, review(11, { Hidden: true }), review(12, { PublishDate: '9999-01-01T00:00:00Z' })]);
+  const result = await loading;
+  expect(result.annotations).toHaveLength(1);
+  expect(callsFor(repo, 'EditorialAnnotation')[0].oDataOptions.query).toContain('+Target:(10)');
+});
+
+test('a failed parallel catalogue rejects the graph rather than using unverified targets', async () => {
+  const repo = repository();
+  await expect(loadEditorialData(repo, options({ catalogue: Promise.reject(Error('Catalogue failed')) })))
+    .rejects.toThrow('Catalogue failed');
+  expect(callsFor(repo, 'EditorialAnnotation')).toHaveLength(0);
+});
+
 test.each(['string', 'object', 'array', 'results'])('loads an explicit %s editorial root with scoped typed queries and safe native projections', async shape => {
   const { first, group, article, data } = fixture();
   data.EditorialItem[0].PrivateNote = 'never returned';

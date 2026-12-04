@@ -99,9 +99,10 @@ export function MagazineAbout({ widget }) {
 }
 
 export function MagazineCategory({ books = false }) {
-  const { editorial, loading, error, context } = useMagazine();
+  const { editorial, editorialEnabled, loading, error, context } = useMagazine();
+  if (editorialEnabled || editorial) return <EditorialCategory books={books} />;
   if (loading) return <section className="rm-section"><PageHeading context={context} /><Status loading error={error} /></section>;
-  return editorial ? <EditorialCategory books={books} /> : <LegacyMagazineCategory books={books} />;
+  return <LegacyMagazineCategory books={books} />;
 }
 
 function LegacyMagazineCategory({ books = false }) {

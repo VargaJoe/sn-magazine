@@ -53,7 +53,7 @@ function configuredPath(root, value) {
 }
 
 /** Load only the explicit opt-in public editorial graph; never use a widget's raw query. */
-export async function loadEditorialData(repo, { root, editorialRoot, articles = [], categories = [], pages = [] } = {}, signal) {
+export async function loadEditorialData(repo, { root, editorialRoot, articles = [], categories = [], pages = [], catalogue } = {}, signal) {
   checkAbort(signal);
   const { base, path } = configuredPath(root, editorialRoot);
   const controller = new AbortController();
@@ -124,9 +124,17 @@ export async function loadEditorialData(repo, { root, editorialRoot, articles = 
   }
   const queryFor = (queryRoot, type) => `+InTree:${JSON.stringify(queryRoot)} +Type:${type} +Hidden:0`;
   try {
-    const [items, collections] = await Promise.all(['EditorialItem', 'EditorialCollection'].map(type =>
-      loadPages(type, `${queryFor(path, type)} +IsListed:true`, path)));
+    const [items, collections, catalogueItems] = await Promise.all([
+      ...['EditorialItem', 'EditorialCollection'].map(type => loadPages(type, `${queryFor(path, type)} +IsListed:true`, path)),
+      catalogue === undefined ? null : catalogue,
+    ]);
     checkAbort(activeSignal);
+    if (catalogue !== undefined) {
+      if (!Array.isArray(catalogueItems)) throw Error('Incomplete editorial catalogue targets');
+      articles = publishedItems(catalogueItems, base);
+      categories = catalogueItems.filter(node => node.Type === 'LeisureCategory');
+      pages = catalogueItems.filter(node => ['Page', 'SmartFolder'].includes(node.Type));
+    }
     const canonicalItems = new Map(items.map(node => [idOf(node), node]));
     const canonicalCollections = new Map(collections.map(node => [idOf(node), node]));
     const publicCategories = (Array.isArray(categories) ? categories : []).filter(node => node?.Type === 'LeisureCategory' &&

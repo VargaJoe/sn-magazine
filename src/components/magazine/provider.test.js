@@ -20,6 +20,18 @@ const deferred = () => {
 };
 
 describe('complete magazine catalogue requests', () => {
+  test('the opt-in projection preserves article bodies, covers, bylines and related-link content', async () => {
+    const repo = { loadCollection: jest.fn().mockResolvedValue(page([item(1)])) };
+    await loadMagazineCatalogue(repo, source, undefined, siteRoot, true);
+    const options = repo.loadCollection.mock.calls[0][0].oDataOptions;
+    expect(options.select).toEqual(expect.arrayContaining(['Body', 'Image', 'ImageData', 'Subtitle', 'Lead',
+      'Description', 'Author', 'Publisher', 'RelatedContent', 'Hidden', 'PublishDate',
+      'BookAuthor/Id', 'BookAuthor/Path', 'BookAuthor/DisplayName']));
+    expect(options.expand).toEqual(['BookAuthor', 'RelatedContent']);
+    // A PublishDate projection adds null on native link types without that field,
+    // which would incorrectly hide them. Preserve their original field presence.
+    expect(options.select).not.toContain('RelatedContent/PublishDate');
+  });
   test('loads every page beyond 200 items with the complete reference expansions', async () => {
     const items = Array.from({ length: 415 }, (_, index) => item(index + 1));
     const repo = { loadCollection: jest.fn(request => {
@@ -160,7 +172,7 @@ describe('provider navigation lifecycle', () => {
     expect(state.categories.map(value => value.Id)).toEqual([10]);
   });
 
-  test('opt-in loads a scoped editorial graph after public articles and preserves annotation presentation', async () => {
+  test('opt-in loads a scoped editorial graph alongside the catalogue and preserves annotation presentation', async () => {
     const editorialRoot = { Id: 800, Type: 'Folder', Path: `${siteRoot}/(editorial)` };
     const review = item(1);
     const subject = { Id: 801, Type: 'EditorialItem', Path: `${editorialRoot.Path}/items/book`,
@@ -179,7 +191,8 @@ describe('provider navigation lifecycle', () => {
     expect(repo.load.mock.calls[0][0].oDataOptions.expand).toContain('EditorialRoot');
     expect(repo.loadCollection.mock.calls[0][0].oDataOptions.query).toBe(`+(${source.ContentQuery}) -Type:(EditorialAnnotation EditorialItem EditorialCollection EditorialMembership)`);
     expect(loadEditorialData).toHaveBeenCalledWith(repo, expect.objectContaining({ root: siteRoot,
-      editorialRoot, articles: [review] }), expect.any(AbortSignal));
+      editorialRoot, catalogue: expect.any(Promise) }), expect.any(AbortSignal));
+    await expect(loadEditorialData.mock.calls[0][1].catalogue).resolves.toEqual([review]);
   });
 
   test('a failed opt-in never falls back to legacy fields or a partial public graph', async () => {
@@ -202,5 +215,63 @@ describe('provider navigation lifecycle', () => {
     expect(state.editorial).toBeNull();
     expect(repo.loadCollection.mock.calls[0][0].oDataOptions.query).toBe(source.ContentQuery);
     expect(loadEditorialData).not.toHaveBeenCalled();
+  });
+
+  test('publishes the ordinary catalogue while a delayed editorial graph remains private', async () => {
+    const catalogue = deferred(), graph = deferred();
+    const newsRoot = `${siteRoot}/News`, visible = item(1, { Path: `${newsRoot}/notice` });
+    const repo = { loadCollection: jest.fn().mockReturnValue(catalogue.promise), load: jest.fn().mockResolvedValue({ d: {
+      ...source, EditorialRoot: [{ Id: 800, Type: 'Folder', Path: `${siteRoot}/(editorial)` }],
+      NewsRoot: { Path: newsRoot }, SearchPage: { Path: `${siteRoot}/Search` },
+    } }) };
+    useRepository.mockReturnValue(repo);
+    loadEditorialData.mockReturnValue(graph.promise);
+    await render(newsRoot);
+    expect(loadEditorialData).toHaveBeenCalledTimes(1);
+    expect(state.routeFor('SearchPage')).toBe('/Search');
+    expect(state.catalogueLoading).toBe(true);
+    await act(async () => catalogue.resolve(page([visible, item(2, { Hidden: true }),
+      item(3, { PublishDate: '9999-01-01T00:00:00Z' })])));
+    expect(state.catalogueLoading).toBe(false);
+    expect(state.catalogueArticles).toEqual([visible]);
+    expect(state.loading).toBe(true);
+    expect(state.editorialEnabled).toBe(true);
+    expect(state.items).toEqual([]);
+    expect(state.articles).toEqual([]);
+    expect(state.annotations).toEqual([]);
+    await act(async () => graph.resolve({ items: [], collections: [], memberships: [], annotations: [] }));
+    expect(state.loading).toBe(false);
+    expect(state.articles).toEqual([visible]);
+  });
+
+  test('an editorial failure does not invalidate a successfully loaded ordinary catalogue', async () => {
+    const visible = item(1);
+    useRepository.mockReturnValue({ loadCollection: jest.fn().mockResolvedValue(page([visible])),
+      load: jest.fn().mockResolvedValue({ d: { ...source,
+        EditorialRoot: [{ Id: 800, Type: 'Folder', Path: `${siteRoot}/(editorial)` }] } }) });
+    loadEditorialData.mockRejectedValue(Error('Editorial graph unavailable'));
+    await render(siteRoot);
+    expect(state.error).toBe(true);
+    expect(state.catalogueError).toBe(false);
+    expect(state.catalogueArticles).toEqual([visible]);
+    expect(state.articles).toEqual([]);
+    expect(state.editorial.error).toBeTruthy();
+  });
+
+  test('an obsolete pending graph cannot replace the next route catalogue', async () => {
+    const oldGraph = deferred();
+    const oldItem = item(1, { DisplayName: 'Old route' }), current = item(2, { DisplayName: 'Current route' });
+    const configuration = { ...source, EditorialRoot: [{ Id: 800, Type: 'Folder', Path: `${siteRoot}/(editorial)` }] };
+    useRepository.mockReturnValue({ load: jest.fn().mockResolvedValue({ d: configuration }),
+      loadCollection: jest.fn().mockResolvedValueOnce(page([oldItem])).mockResolvedValueOnce(page([current])) });
+    loadEditorialData.mockReturnValueOnce(oldGraph.promise).mockResolvedValueOnce({ items: [], collections: [], memberships: [], annotations: [] });
+    await render(`${siteRoot}/first`);
+    expect(state.catalogueArticles).toEqual([oldItem]);
+    expect(state.loading).toBe(true);
+    await render(`${siteRoot}/second`);
+    expect(state.articles).toEqual([current]);
+    await act(async () => oldGraph.resolve({ items: [], collections: [], memberships: [], annotations: [] }));
+    expect(state.catalogueArticles).toEqual([current]);
+    expect(container.textContent).toBe('Current route');
   });
 });

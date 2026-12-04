@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { useMagazine } from './provider';
 import { publishedItems } from './model';
 import { createEditorialLayer } from './editorial-layer';
-import { MagazineArchive, MagazineArticle, MagazineBooks, MagazineNews, MagazineStart, MagazineCollections, editorialRecommendations } from './sections';
+import { MagazineArchive, MagazineArticle, MagazineBooks, MagazineNews, MagazineStart, MagazineCollections, MagazineCategory, editorialRecommendations } from './sections';
 import DisqusCommentsWidget from '../widgets/manual-plugin-disqus';
 
 jest.mock('./provider', () => ({
@@ -29,7 +29,8 @@ const headings = container => [...container.querySelectorAll('h3')].map(heading 
 
 describe('magazine reader workflows', () => {
   let container, root, state;
-  const originalEnv = { root: process.env.REACT_APP_DATA_PATH, comments: process.env.REACT_APP_DISQUS_SHORTNAME };
+  const originalEnv = { root: process.env.REACT_APP_DATA_PATH, comments: process.env.REACT_APP_DISQUS_SHORTNAME,
+    api: process.env.REACT_APP_API_URL };
   const originalAct = global.IS_REACT_ACT_ENVIRONMENT;
   // This helper uses ReactDOM directly; it needs act and is not a Testing Library render.
   // eslint-disable-next-line testing-library/no-unnecessary-act
@@ -42,6 +43,7 @@ describe('magazine reader workflows', () => {
 
   beforeEach(() => {
     process.env.REACT_APP_DATA_PATH = siteRoot;
+    process.env.REACT_APP_API_URL = 'https://repository.test';
     global.IS_REACT_ACT_ENVIRONMENT = true;
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -59,9 +61,41 @@ describe('magazine reader workflows', () => {
   });
   afterAll(() => {
     global.IS_REACT_ACT_ENVIRONMENT = originalAct;
-    for (const [key, value] of Object.entries({ REACT_APP_DATA_PATH: originalEnv.root, REACT_APP_DISQUS_SHORTNAME: originalEnv.comments })) {
+    for (const [key, value] of Object.entries({ REACT_APP_DATA_PATH: originalEnv.root,
+      REACT_APP_DISQUS_SHORTNAME: originalEnv.comments, REACT_APP_API_URL: originalEnv.api })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
+  });
+
+  test.each(['pending', 'failed'])('ordinary news stays readable while the independent graph is %s', async graphState => {
+    const newsPath = `${siteRoot}/News`;
+    const article = item(999, { Path: `${newsPath}/notice`, DisplayName: 'Fast notice',
+      Series: 'Legacy series must not appear', Body: '<p>The first full paragraph is preserved in the article card.</p>',
+      ImageData: { Url: 'https://repository.test/cover.jpg' } });
+    state = { ...state, root: siteRoot,
+      context: { Id: 90, Path: newsPath, DisplayName: 'News', Type: 'LeisureCategory' },
+      source: { NewsRoot: { Path: newsPath }, DefaultBrowseView: ['publication'] },
+      loading: graphState === 'pending', error: graphState === 'failed', editorialEnabled: true,
+      editorial: graphState === 'pending' ? null : createEditorialLayer({ root: siteRoot }),
+      articles: [], stories: [], catalogueArticles: [article], catalogueStories: [],
+      catalogueLoading: false, catalogueError: false };
+    await render(<MagazineCategory />);
+    expect(container.textContent).toContain('Fast notice');
+    expect(container.textContent).toContain('The first full paragraph is preserved in the article card.');
+    expect(container.textContent).not.toContain('Legacy series must not appear');
+    expect(container.querySelector('.rm-cover').getAttribute('src')).toBe('https://repository.test/cover.jpg');
+    expect([...container.querySelectorAll('option')].find(option => option.value === 'groups').disabled).toBe(true);
+  });
+
+  test('a configured grouped view still waits for the complete validated graph', async () => {
+    state = { ...state, root: siteRoot, source: { DefaultBrowseView: ['collections'] },
+      loading: true, error: false, editorialEnabled: true, editorial: null,
+      catalogueArticles: [item(999, { DisplayName: 'Not a verified group' })],
+      catalogueStories: [item(999, { DisplayName: 'Not a verified group' })],
+      catalogueLoading: false, catalogueError: false };
+    await render(<MagazineCategory />);
+    expect(container.textContent).toContain('Betöltés');
+    expect(container.textContent).not.toContain('Not a verified group');
   });
 
   test('opt-in article context and recommendations do not borrow legacy series or numbering', async () => {

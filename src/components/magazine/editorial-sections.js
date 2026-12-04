@@ -120,18 +120,23 @@ export function EditorialCategory({ books = false }) {
   const [mode, setMode] = useState(configuredDefault === 'collections' ? 'groups' : 'publication');
   const [sort, setSort] = useState('latest');
   useEffect(() => setMode(configuredDefault === 'collections' ? 'groups' : 'publication'), [state.context.Path, configuredDefault]);
-  if (!state.editorial) return null;
-  const { editorial: layer, context, loading, error } = state;
+  if (!state.editorial && !state.editorialEnabled) return null;
+  const { editorial: layer, context } = state;
+  const publication = mode === 'publication';
+  const loading = publication ? state.catalogueLoading ?? state.loading : state.loading;
+  const error = publication ? state.catalogueError ?? (state.error || layer?.error) : state.error || layer?.error;
   const categoryPath = repositoryPath(context.Path);
   const validContext = !!contentRoute(context, state.root);
   const newsPath = repositoryPath(refs(state.source?.NewsRoot)[0]?.Path);
-  const pool = newsPath === categoryPath ? publishedItems(state.articles || [], state.root) : publicStories(state);
+  const catalogueState = { ...state, articles: state.catalogueArticles ?? state.articles,
+    stories: state.catalogueStories ?? state.stories };
+  const pool = newsPath === categoryPath ? publishedItems(catalogueState.articles || [], state.root) : publicStories(catalogueState);
   const items = validContext ? pool.filter(article => article.Path.startsWith(`${categoryPath}/`)) : [];
-  const grouped = layer.groupsForArticles(items);
+  const grouped = layer && !state.loading && !state.error && !layer.error ? layer.groupsForArticles(items) : { groups: [], ungrouped: [] };
   const cards = values => <div className={books ? 'rm-books' : 'rm-grid'}>{sorted(values, sort).map(article => <Card key={keyOf(article)} item={article} book={books} />)}</div>;
-  return <section className="rm-section rm-editorial-category"><PageHeading context={context} /><Status loading={loading} error={error || layer.error || !validContext} empty={!items.length} />
-    {!loading && !error && !layer.error && validContext && <><div className="rm-toolbar"><label>Nézet <select className="rm-select" value={mode} onChange={event => setMode(event.target.value)}>
-      <option value="groups">Gyűjtemények szerint</option><option value="publication">Megjelenés az oldalon</option>
+  return <section className="rm-section rm-editorial-category"><PageHeading context={context} /><Status loading={loading} error={error || !validContext} empty={!items.length} />
+    {!loading && !error && validContext && <><div className="rm-toolbar"><label>Nézet <select className="rm-select" value={mode} onChange={event => setMode(event.target.value)}>
+      <option value="groups" disabled={state.loading || state.error || !layer || !!layer.error}>Gyűjtemények szerint</option><option value="publication">Megjelenés az oldalon</option>
     </select></label><SortControl value={sort} onChange={setSort} /></div>
       {mode === 'publication' ? cards(items) : <>{grouped.groups.map(group => {
         const href = collectionRoute(group.collection, state);
