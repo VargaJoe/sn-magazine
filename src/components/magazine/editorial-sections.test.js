@@ -271,6 +271,67 @@ describe('explicit editorial reader views', () => {
     ['Másik ág', 'Másik ág rendje', 'Rejtett mélyebb rend'].forEach(name => expect(choices).not.toContain(name));
   });
 
+  test('article context retains all canonical ungrouped works and their bibliographic rows', async () => {
+    const article = data.articles[2];
+    data.items[1] = { ...data.items[1], DistributorLabel: 'Tételforgalmazó', StudioLabel: 'Tételstúdió' };
+    const unlisted = item(5, { IsListed: false });
+    data.items.push(unlisted);
+    data.annotations[2].Items = [data.items[0], { Id: data.items[0].Id }, data.items[1], unlisted];
+    data.memberships = [];
+    rebuild();
+    await render(<EditorialArticleContext article={article} />);
+    expect([...container.querySelectorAll('.rm-editorial-bibliographic-item h3')].map(node => node.textContent))
+      .toEqual(['Tétel 1', 'Tétel 2']);
+    ['Első kiadás', 'Tételkiadó', 'Kiadói műhely', 'Tételforgalmazó', 'Tételstúdió']
+      .forEach(label => expect(container.textContent).toContain(label));
+    expect(container.querySelector('.rm-chips')).toBeNull();
+  });
+
+  test('a lone canonical bare work has no article context and remains in the general catalogue', async () => {
+    const article = data.articles[3];
+    const unlisted = item(5, { IsListed: false });
+    data.items.push(unlisted);
+    data.annotations[3].Items = [data.items[3], { Id: data.items[3].Id }, unlisted];
+    rebuild();
+    expect(state.editorial.itemViewsForArticle(article)).toHaveLength(1);
+    await render(<EditorialArticleContext article={article} />);
+    expect(container.querySelector('.rm-editorial-article')).toBeNull();
+    state.context = collectionsPage;
+    await render(<EditorialCollections />);
+    expect(row(container, 4).textContent).toContain('Tétel 4');
+    expect(row(container, 4).textContent).toContain('Csoport nélküli ismertető');
+  });
+
+  test('a lone work in a visible listed collection shows context without a number or position', async () => {
+    data.memberships = [membership(200, data.items[0], data.collections[0], null)];
+    rebuild();
+    await render(<EditorialArticleContext article={data.articles[0]} />);
+    expect(container.querySelector('.rm-editorial-bibliographic-item h3').textContent).toBe('Tétel 1');
+    expect(container.querySelector('.rm-chips').textContent).toBe('Kalandozás');
+    expect(container.querySelector('.rm-editorial-membership-label')).toBeNull();
+    expect(container.querySelector('.rm-series-neighbours')).toBeNull();
+  });
+
+  test.each([{ Hidden: true }, { IsListed: false }])('a hidden-only collection and its number label stay suppressed until it is visible and listed: %j', async visibility => {
+    const hidden = collection(500, { DisplayName: 'Átmeneti gyűjtemény', ...visibility });
+    const member = membership(500, data.items[0], hidden, null, '<b>1/A</b>');
+    data.collections = [hidden];
+    data.memberships = [member];
+    rebuild();
+    expect(state.editorial.itemViewsForArticle(data.articles[0])[0].collections).toEqual([]);
+    await render(<EditorialArticleContext article={data.articles[0]} />);
+    expect(container.querySelector('.rm-editorial-article')).toBeNull();
+    expect(member.Collection).toBe(hidden);
+    expect(member.NumberLabel).toBe('<b>1/A</b>');
+
+    hidden.Hidden = false; hidden.IsListed = true;
+    rebuild();
+    await render(<EditorialArticleContext article={data.articles[0]} />);
+    expect(container.querySelector('.rm-editorial-membership-label').textContent).toBe('Átmeneti gyűjtemény: 1/A');
+    expect(container.querySelector('.rm-chips').textContent).toBe('Átmeneti gyűjtemény');
+    expect(container.querySelector('.rm-series-neighbours')).toBeNull();
+  });
+
   test('article context shows item publishing roles and requires an explicit order when several direct manual collections exist', async () => {
     const article = data.articles[0];
     await render(<EditorialArticleContext article={article} />);

@@ -225,7 +225,7 @@ export function EditorialArticleContext({ article }) {
   const { editorial: layer, loading, error } = state;
   if (loading || error || layer.error) return <Status loading={loading} error={error || layer.error} />;
   const views = layer.itemViewsForArticle(article);
-  if (!views.length) return null;
+  if (!views.length || (views.length === 1 && !views[0].collections.length)) return null;
   const directManual = [...new Map(views.flatMap(view => view.collections).filter(entry => entry.collection.OrderMode === 'manual')
     .map(entry => [keyOf(entry.collection), entry.collection])).values()];
   const selected = directManual.find(collection => keyOf(collection) === (choice.article === keyOf(article) ? choice.collection : '')) ||
