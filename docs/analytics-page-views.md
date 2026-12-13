@@ -214,3 +214,21 @@ node scripts/verify-error-pages.cjs --env .env.site-private --build temp/site-bu
 The report and optional screenshots stay private. The test covers actual missing
 paths, an empty successful response, Home/Back/Forward, and browser-only injected
 network/503/timeout failures followed by retry recovery.
+
+## Optional consent-aware measurement
+
+The site stores the visitor's preference and calls the shared store action
+`setMeasurementConsent` with that decision. The engine starts with all four
+Google consent categories denied. Only an explicit grant enables analytics.
+Advertising remains denied.
+
+Set the public container identifier through `SN_GTM_CONTAINER_ID` in the
+production hosting environment. Only the production build passes this value
+to the client. Never pass tokens, personal data or credentials to a browser
+environment variable. The client also checks the configured HTTPS origin.
+
+The ordinary `dataLayer` stays local. Only the verified current content view
+is forwarded to `snMeasurementLayer` after consent. Never replay earlier views.
+Check that the tag manager routes `react_page_view` to a single GA4 page view.
+Disable duplicate automatic page views in the container. Withdrawal sends a
+denial, clears analytics cookies and reloads a document with an active tag.

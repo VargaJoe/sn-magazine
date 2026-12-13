@@ -31,7 +31,7 @@
     "sitemap:update": "node scripts/update-sitemap.mjs",
     "sitemap:compare": "node scripts/compare-sitemap.mjs",
     "eject": "react-scripts eject",
-    "test:packaging": "node --test tests/site-packages.test.mjs tests/verify-site-build.test.mjs tests/consumer-tools.test.mjs"
+    "test:packaging": "node --test tests/site-packages.test.mjs tests/verify-site-build.test.mjs tests/consumer-tools.test.mjs tests/measurement.test.mjs"
   },
   "eslintConfig": {
     "extends": [
@@ -193,6 +193,7 @@
     "src/index.js",
     "src/logo.svg",
     "src/navigation.js",
+    "src/measurement.js",
     "src/page-load.js",
     "src/page-meta.js",
     "src/presentation/initial-page-shell.js",

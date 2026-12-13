@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useSnStore } from './components/store/sn-store';
+import { syncMeasurement } from './measurement';
 import CommonHelmet from './components/layouts/partial-head';
 import { buildPageMetadata, publicationTime } from './page-meta';
 
@@ -8,6 +10,7 @@ import { buildPageMetadata, publicationTime } from './page-meta';
 // replay a page view. A POP back to an earlier entry is still a new navigation.
 export default function AnalyticsTracker({ context, page, pageType = 'content', pageTitle }) {
   const location = useLocation();
+  const consent = useSnStore(state => state.measurementConsent);
   const navigationState = useRef(null);
   const navigation = JSON.stringify([location.key, location.pathname, location.search, location.hash]);
   const [, refreshPublication] = useReducer(value => value + 1, 0);
@@ -53,6 +56,11 @@ export default function AnalyticsTracker({ context, page, pageType = 'content', 
       page_type: pageType,
     });
   }, [navigation, location.pathname, title, pageType]);
+
+  useEffect(() => {
+    const current = title && pageType === 'content' && navigationState.current?.published;
+    syncMeasurement(window, consent, current ? context : null);
+  }, [consent, context, navigation, pageType, title]);
 
   return title ? <CommonHelmet description={metadata.description} robots={metadata.robots}
     pageTitle={title} pathname={location.pathname}

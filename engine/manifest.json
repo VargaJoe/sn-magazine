@@ -386,6 +386,10 @@
       "target": "src/page-load.js"
     },
     {
+      "source": "src/measurement.js",
+      "target": "src/measurement.js"
+    },
+    {
       "source": "src/page-meta.js",
       "target": "src/page-meta.js"
     },

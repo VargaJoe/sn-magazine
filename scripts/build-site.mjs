@@ -1,3 +1,4 @@
+import { measurementEnvironment } from './lib/site-settings.mjs';
 import { createRequire } from 'node:module';
 import { fork } from 'node:child_process';
 import { lstat, mkdtemp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -56,7 +57,7 @@ async function main() {
   // that caller's ignored temp, so CRA/Node's normal ancestor resolution applies.
   const consumerRequire = createRequire(path.join(cwd, 'package.json'));
   const buildScript = consumerRequire.resolve('react-scripts/scripts/build.js');
-  const env = { ...process.env, READER_INITIAL_HEADER_CONFIG: initialHeader.configPath, BUILD_PATH: output, GENERATE_SOURCEMAP: 'false', NODE_ENV: 'production' };
+  const env = { ...process.env, ...measurementEnvironment(process.env), READER_INITIAL_HEADER_CONFIG: initialHeader.configPath, BUILD_PATH: output, GENERATE_SOURCEMAP: 'false', NODE_ENV: 'production' };
   await writeFile(path.join(evidence, 'input-provenance.json'), `${JSON.stringify(assembly, null, 2)}\n`);
   await run(buildScript, ['--stats'], assembly.root, env);
   const statsPath = path.join(output, 'bundle-stats.json');
