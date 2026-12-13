@@ -4,9 +4,13 @@ const webpack = require('webpack');
 const { promisify } = require('node:util');
 const { draw } = require('./illustrations.cjs');
 
-const output = path.resolve(__dirname, '../build/showcase');
+const { settings, headers } = require('./settings.cjs');
+const offline = process.argv.includes('--offline');
+if (offline && (process.env.NETLIFY || process.env.CONTEXT)) throw Error('Offline mode is local only.');
+const output = path.resolve(__dirname, offline ? '../build/offline' : '../build/showcase');
 
 async function build() {
+  const { origin, root } = offline ? { origin: '', root: '/Root/Content/Tavlat' } : settings(process.env);
   // The runner owns this one output directory. Never follow a redirected build tree.
   for (const dir of [path.dirname(output), output]) {
     const stat = await fs.lstat(dir).catch(error => {
@@ -17,7 +21,7 @@ async function build() {
   const compiler = webpack({
     mode: 'production',
     devtool: false,
-    entry: path.join(__dirname, 'index.jsx'),
+    entry: path.join(__dirname, offline ? 'offline.jsx' : 'index.jsx'),
     output: { path: output, filename: 'reader.[contenthash:12].js', clean: true },
     module: { rules: [
       { test: /\.jsx?$/, exclude: /node_modules/, loader: 'babel-loader',
@@ -29,10 +33,12 @@ async function build() {
       // Use explicit browser constants. Site credentials and parent .env files never enter the demo.
       'process.env': {
         NODE_ENV: '"production"',
-        REACT_APP_DATA_PATH: '"/Root/Content/Tavlat"',
-        REACT_APP_PAGECONTAINER_PATH: '"/Root/Content/Tavlat/(layout)"',
-        REACT_APP_API_URL: 'window.location.origin',
+        REACT_APP_DATA_PATH: JSON.stringify(root),
+        REACT_APP_PAGECONTAINER_PATH: JSON.stringify(root + '/(layout)'),
+        REACT_APP_API_URL: offline ? 'window.location.origin' : JSON.stringify(origin),
         REACT_APP_SITE_HOST: 'window.location.origin',
+        REACT_APP_MAINTENANCE_TITLE: JSON.stringify('A magazin most nem érhető el'),
+        REACT_APP_MAINTENANCE_TEXT: JSON.stringify('<p>A SenseNet tartalmát vagy az oldal elrendezését nem sikerült betölteni.</p>'),
       },
     })],
     performance: { hints: false },
@@ -48,14 +54,20 @@ async function build() {
   const html = await fs.readFile(path.join(__dirname, 'index.html'), 'utf8');
   await fs.writeFile(path.join(output, 'index.html'), html.replace('READER_BUNDLE', bundle));
   await fs.copyFile(path.join(__dirname, 'reader.css'), path.join(output, 'reader.css'));
+  await fs.writeFile(path.join(output, '_headers'), headers(origin));
+  await fs.writeFile(path.join(output, 'river.svg'), draw('river'));
+  if (!offline) {
+    console.log('Built the SenseNet reader in build/showcase.');
+    return;
+  }
   await fs.mkdir(path.join(output, 'Root/Skins'), { recursive: true });
   for (const skin of ['paper', 'night']) {
     await fs.copyFile(path.join(__dirname, skin + '.css'), path.join(output, 'Root/Skins', skin + '.css'));
   }
-  for (const name of ['river', 'ridge', 'tower', 'lake', 'forest']) {
+  for (const name of ['ridge', 'tower', 'lake', 'forest']) {
     await fs.writeFile(path.join(output, name + '.svg'), draw(name));
   }
-  console.log('Built the offline reader in build/showcase.');
+  console.log('Built the offline reader in build/offline.');
 }
 
 build().catch(error => { console.error(error); process.exitCode = 1; });

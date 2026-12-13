@@ -21,7 +21,7 @@ function isStylesheetsSchemaMissing(error) {
 }
 
 // Preserve the existing Context -> inherited Layout (Page) query resolution.
-function pageQuery(context, layoutContentType, widgetContentType) {
+function pageQuery(context, layoutContentType, widgetContentType, scope) {
   if (context.Type === layoutContentType) {
     return `Path:'${context.Path}' OR TypeIs:${widgetContentType} AND InFolder:'${context.Path}' AND Hidden:0`;
   }
@@ -29,11 +29,12 @@ function pageQuery(context, layoutContentType, widgetContentType) {
   let path = '';
   for (const part of context.Path.split('/').filter(Boolean)) {
     path += `/${part}`;
+    if (scope && path !== scope && !path.startsWith(scope + '/')) continue;
     folders.push(`'${path}/(layout)'`);
   }
   folders.reverse();
   const base = `'${process.env.REACT_APP_PAGECONTAINER_PATH}'`;
-  if (!folders.includes(base)) folders.push(base);
+  if (!scope && !folders.includes(base)) folders.push(base);
   return `
     (
       Name:This AND TypeIs:${layoutContentType} AND Path:'${context.Path}/(layout)/This'
@@ -49,7 +50,7 @@ function pageQuery(context, layoutContentType, widgetContentType) {
     )`;
 }
 
-const PageWrapper = React.memo(() => {
+const PageWrapper = React.memo(({ siteLayoutsOnly = false }) => {
   const location = useLocation();
   const repo = useRepository();
   const { setContext, setLayout, setPage, setWidgets } = useSnStore();
@@ -60,7 +61,7 @@ const PageWrapper = React.memo(() => {
   // The native context and inherited layout depend on the pathname. Query
   // filters and fragment targets belong to the mounted page; keep its DOM and
   // widget state intact while AnalyticsTracker observes every history entry.
-  const navigationKey = location.pathname;
+  const navigationKey = siteLayoutsOnly ? 'site:' + location.pathname : location.pathname;
   // Gate rendering immediately, before a different path starts its loads.
   const current = resolved?.navigationKey === navigationKey && resolved?.repo === repo &&
     resolved?.retryAttempt === retryAttempt ? resolved : null;
@@ -139,9 +140,10 @@ const PageWrapper = React.memo(() => {
       let widgets;
       try {
         const options = {
-          path: '/Root/Content',
+          // Public workspaces can be readable even when their parent is private.
+          path: siteLayoutsOnly ? root : '/Root/Content',
           oDataOptions: {
-            query: pageQuery(context, layoutContentType, widgetContentType),
+            query: pageQuery(context, layoutContentType, widgetContentType, siteLayoutsOnly ? root : null),
             expand: ['CustomRoot', 'Stylesheets'],
             orderby: ['Index'],
             select: 'all',
@@ -169,6 +171,10 @@ const PageWrapper = React.memo(() => {
         console.error('error on loading page: ', error);
       }
       if (!isCurrent()) return;
+      if (siteLayoutsOnly && !page?.PageTemplate) {
+        await showError('error');
+        return;
+      }
       page = pageWithWidgetMetadata(context, page, widgets);
       setPage(page);
       setWidgets(widgets);
@@ -179,7 +185,7 @@ const PageWrapper = React.memo(() => {
     };
     load();
     return () => { cancelled = true; controller.abort(); };
-  }, [repo, root, location.pathname, navigationKey, retryAttempt, layoutContentType, widgetContentType, setContext, setLayout, setPage, setWidgets]);
+  }, [repo, root, location.pathname, navigationKey, retryAttempt, siteLayoutsOnly, layoutContentType, widgetContentType, setContext, setLayout, setPage, setWidgets]);
 
   return (
     <>

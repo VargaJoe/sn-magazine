@@ -3,7 +3,7 @@
 export const root = '/Root/Content/Tavlat';
 const site = { Id: 1, Path: root, Type: 'Workspace', DisplayName: 'Távlat',
   MetaTitle: 'Távlat · SN Magazine', Description: 'Képes történetek tájról és építészetről.' };
-const sections = ['Tájak', 'Építészet', 'Útinapló'].map((name, i) => ({
+export const sections = ['Tájak', 'Építészet', 'Útinapló'].map((name, i) => ({
   Id: 10 + i, Type: 'Category', Path: root + '/' + ['tajak', 'epiteszet', 'utinaplo'][i],
   DisplayName: name, Workspace: site,
 }));

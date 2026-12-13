@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { createRepository, defaults, root, stories } from './content.mjs';
+import config from './settings.cjs';
 
 const load = async (repo, idOrPath) => (await repo.load({ idOrPath })).d;
 const collection = async (repo, path, query) =>
@@ -55,15 +56,65 @@ test('missing paths cannot fall through to a real repository', async () => {
   await assert.rejects(collection(repo, '/Root/Missing'), /Unknown sample collection/);
 });
 
-test('only the standalone reader, artwork and skins enter the publish directory', async () => {
+test('Netlify requires an explicit public repository and accepts only origins', () => {
+  const netlify = { NETLIFY: 'true' };
+  const origin = 'https://reader.example';
+  const env = { ...netlify, SN_SHOWCASE_REPOSITORY_URL: origin };
+  assert.deepEqual(config.settings(env), { origin, root });
+  assert.equal(config.settings({}).origin, 'http://127.0.0.1:51216');
+  assert.throws(() => config.settings(netlify));
+  for (const url of ['http://reader.example', 'https://localhost', 'https://127.0.0.1',
+    'https://user:pass@reader.example', origin + '/api', origin + '?key=foo', origin + '#bar']) {
+    assert.throws(() => config.settings({ ...env, SN_SHOWCASE_REPOSITORY_URL: url }));
+  }
+  assert.throws(() => config.settings({ ...env, SN_SHOWCASE_ROOT: '/Root/Content/../System' }));
+  assert.match(config.headers(origin), /connect-src https:\/\/reader\.example;/);
+  assert.match(config.headers(''), /connect-src 'none'/);
+});
+
+test('the publish directory contains the real reader and no sample content, credentials or mock', async () => {
   const dir = new URL('../build/showcase/', import.meta.url);
   const html = await readFile(new URL('index.html', dir), 'utf8');
   const bundle = html.match(/<script defer src="\/(reader\.[a-f0-9]{12}\.js)"/)?.[1];
   assert.ok(bundle);
   assert.doesNotMatch(html, /READER_BUNDLE|https?:\/\//);
-  const files = (await readdir(dir, { recursive: true })).map(p => p.replaceAll('\\', '/'));
-  const expected = ['Root', 'Root/Skins', 'Root/Skins/paper.css', 'Root/Skins/night.css',
-    'index.html', 'reader.css', bundle, ...stories.map(s => s.ImageData.slice(1))];
+  const files = await readdir(dir);
+  const expected = ['index.html', 'reader.css', 'river.svg', '_headers', bundle];
   if (files.includes(bundle + '.LICENSE.txt')) expected.push(bundle + '.LICENSE.txt');
   assert.deepEqual(files.sort(), expected.sort());
+  const script = await readFile(new URL(bundle, dir), 'utf8');
+  assert.match(script, /OData\.svc/i);
+  assert.doesNotMatch(script, /Unknown sample (layout|collection)|dunakanyar|LOCAL_API_KEY|SQL_PASSWORD/);
+  const headers = await readFile(new URL('_headers', dir), 'utf8');
+  const { origin } = config.settings(process.env);
+  assert.ok(headers.includes('connect-src ' + origin + ';'));
+  assert.ok(script.includes(origin));
+});
+test('native imports link CMS records, typed images, scoped layouts and widget sources', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const output = execFileSync(process.execPath, ['showcase/prepare-sample.mjs'], { encoding: 'utf8' }).trim();
+  const record = async (stage, path) => JSON.parse(await readFile(output + '/' + stage + root + path + '.Content', 'utf8'));
+  const types = output + '/types/Root/System/Schema/ContentTypes/GenericContent/ShowcaseArticle.xml';
+  const schema = await readFile(types, 'utf8');
+  assert.match(schema, /name="Body" type="LongText"/);
+  assert.match(schema, /name="ImageData" type="Binary"/);
+  assert.match(schema, /<Bind property="ImageRef"\/><Bind property="ImageData"\/>/);
+  const workspace = await record('content', '');
+  assert.equal(workspace.ContentType, 'Workspace');
+  assert.ok(workspace.Fields.AllowedChildTypes.includes('Image'));
+  assert.deepEqual(workspace.Permissions.Entries[0].Permissions, { See: 'allow', Open: 'allow' });
+  for (const item of stories) {
+    const article = await record('content', item.Path.slice(root.length));
+    assert.equal(article.ContentType, 'ShowcaseArticle');
+    const image = await record('content', article.Fields.ImageRef.slice(root.length));
+    assert.equal(image.ContentType, 'Image');
+  }
+  for (const name of ['This', 'ShowcaseArticle', 'ShowcaseCategory']) {
+    const page = await record('pages', '/(layout)/' + name);
+    assert.equal(page.Fields.PageTemplate, 'editorial-flow');
+    assert.deepEqual(page.Fields.Stylesheets, [root + '/assets/paper.css']);
+  }
+  const feed = await record('pages', '/(layout)/This/Feed');
+  assert.equal(feed.Fields.CustomRoot, root);
+  assert.ok(feed.Fields.ContentQuery.includes("NOT Path:'" + stories[0].Path + "'"));
 });

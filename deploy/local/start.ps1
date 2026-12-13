@@ -3,19 +3,28 @@ param(
     [ValidateRange(1024,65535)][int]$RepositoryPort = 51016,
     [ValidateRange(1024,65535)][int]$AuthPort = 51017,
     [switch]$SkipImport,
+    [switch]$Showcase,
     [switch]$WithSample
 )
 $ErrorActionPreference = 'Stop'
 $runtime = Join-Path $PSScriptRoot 'runtime'
+$project = 'sn-magazine-local'
+if ($Showcase) {
+    if ($WithSample -or -not $SkipImport) { throw 'Use -Showcase -SkipImport and install the native package separately.' }
+    $project = 'sn-magazine-tavlat'
+    $runtime = Join-Path $runtime 'tavlat'
+    if (-not $PSBoundParameters.ContainsKey('RepositoryPort')) { $RepositoryPort = 51216 }
+    if (-not $PSBoundParameters.ContainsKey('AuthPort')) { $AuthPort = 51217 }
+}
 $envFile = Join-Path $runtime 'docker.env'
 $settingsFile = Join-Path $runtime 'import.json'
-$compose = @('compose', '--env-file', $envFile, '-f', (Join-Path $PSScriptRoot 'compose.yml'))
+$compose = @('compose', '--project-name', $project, '--env-file', $envFile, '-f', (Join-Path $PSScriptRoot 'compose.yml'))
 function Invoke-Docker([string[]]$Arguments) {
     & docker @compose @Arguments
     if ($LASTEXITCODE -ne 0) { throw 'Local SenseNet Docker command failed.' }
 }
 if (-not (Test-Path -LiteralPath $envFile)) {
-    $existingVolumes = @(& docker volume ls --filter 'label=com.docker.compose.project=sn-magazine-local' --format '{{.Name}}')
+    $existingVolumes = @(& docker volume ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}')
     if ($LASTEXITCODE -ne 0) { throw 'Docker must be available before local initialization.' }
     if ($existingVolumes.Count) {
         throw 'This singleton local repository already has Docker volumes. Restore its original runtime credentials and use the original checkout; no data was reset.'
@@ -52,7 +61,9 @@ Invoke-Docker @('up', '-d')
 function Wait-Repository {
     for ($i=0; $i -lt 90; $i++) {
         try {
-            $response = Invoke-WebRequest -Uri "$repoUrl/" -UseBasicParsing -TimeoutSec 3
+            # The web host can return 200 on / while the first database import
+            # is still running. Restarting then leaves a partially installed store.
+            $response = Invoke-WebRequest -Uri ($repoUrl + '/OData.svc/Root?metadata=no&$top=1') -UseBasicParsing -TimeoutSec 10
             if ($response.StatusCode -eq 200) { return }
         } catch { }
         Start-Sleep -Seconds 2

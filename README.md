@@ -5,32 +5,27 @@ repository stylesheets, SEO, error handling and sanitization are shared. Site
 modules, themes, artwork and application configuration live in independent
 application repositories.
 
-## Interactive example
+## SenseNet showcase
 
-[Távlat](showcase/) is a Hungarian sample magazine. It uses the engine's
-`PageWrapper`, component registry, editorial layout and widgets, stylesheet
-loader and article sanitization. A read-only in-memory adapter supplies
-sample content and layout records. No backend, account, analytics or
-environment file is needed. This example does not exercise a live OData API.
+[Távlat](showcase/) reads content, inherited layouts, widgets, images and
+theme files from a separate SenseNet repository at runtime. Start the
+[local CMS example](showcase/README.md) with Docker Desktop, PowerShell 7
+and the .NET tooling on Windows. The installer targets a separate local
+Docker project and imports a small public sample once.
 
-```sh
+```powershell
 npm ci
+pwsh -NoProfile -File ./showcase/Initialize-Showcase.ps1
 npm run build:showcase
 npm run test:showcase
 npm run preview:showcase
 ```
 
-Open [the local reader](http://127.0.0.1:4187/). Use **Felépítés** to
-inspect the layout and switch the lead story, list and theme. Open an
-article, reload its URL, and use the category links. Changes last until
-the page is reloaded. Restart the preview after rebuilding the bundle.
-
-For a separate Netlify site connect this repository and use the root
-`netlify.toml`. Build with `npm run build:showcase` and publish only
-`build/showcase`. Direct routes fall back to the reader. A missing article
-shows the client-side missing-page view with HTTP 200. The publish directory
-and demo sources are excluded from the engine package. Keep application
-build settings and domains in the application repositories.
+Open [the reader](http://127.0.0.1:4188/) and select **Felépítés** to inspect
+the actual page records. In a second terminal run `npm run showcase:layout -- list`
+and reload to see the CMS change. Restore with `npm run showcase:layout -- grid`.
+The [deployment instructions](showcase/README.md#netlify) describe the required
+HTTPS repository. The offline fixture has its own build and is never a fallback.
 
 See [development and releases](docs/development-workflow.md) for branch
 ownership and the transition to the two permanent branches.

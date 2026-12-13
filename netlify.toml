@@ -4,7 +4,7 @@
   command = "npm run build:showcase"
   publish = "build/showcase"
 
-# Serve only the self-contained demonstration. No CMS proxy or site deploys.
+# The build generates _headers for the explicitly configured repository origin.
 [[redirects]]
   from = "/*"
   to = "/index.html"
@@ -15,4 +15,3 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
-    Content-Security-Policy = "default-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"

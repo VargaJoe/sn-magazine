@@ -2,7 +2,9 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const root = path.resolve(__dirname, '../build/showcase');
+const root = path.resolve(__dirname, process.argv.includes('--offline') ? '../build/offline' : '../build/showcase');
+const csp = fs.readFileSync(path.join(root, '_headers'), 'utf8')
+  .match(/^  Content-Security-Policy: (.+)$/m)[1];
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html' };
 const files = fs.readdirSync(root, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile())
@@ -17,11 +19,11 @@ const server = http.createServer((request, response) => {
     response.writeHead(200, {
       'Content-Type': type + '; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': csp,
     });
     response.end(data);
   });
 });
-server.listen(Number(process.env.PORT || 4187), '127.0.0.1', () => {
+server.listen(Number(process.env.PORT || (process.argv.includes('--offline') ? 4187 : 4188)), '127.0.0.1', () => {
   console.log('SN Magazine showcase: http://127.0.0.1:' + server.address().port);
 });

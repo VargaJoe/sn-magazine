@@ -47,10 +47,10 @@ const deferred = () => {
 let container, root, navigate, staticLink, previousEnvironment;
 function Navigation() { navigate = useNavigate(); return null; }
 const flushHead = async () => act(async () => { jest.runOnlyPendingTimers(); });
-const start = async () => {
+const start = async (siteLayoutsOnly = false) => {
   await act(async () => root.render(
     <HelmetProvider><MemoryRouter initialEntries={['/a']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Navigation /><PageWrapper />
+      <Navigation /><PageWrapper siteLayoutsOnly={siteLayoutsOnly} />
     </MemoryRouter></HelmetProvider>,
   ));
   await flushHead();
@@ -366,4 +366,22 @@ it('delivers updated widget props while preserving its repository ID', async () 
   expect(container.textContent).toBe('Original');
   await render([{ ...widget, Title: 'Updated' }]);
   expect(container.textContent).toBe('Updated');
+});
+
+it('queries only the public workspace when ancestor layouts are disabled', async () => {
+  process.env.REACT_APP_PAGECONTAINER_PATH = '/Root/Content/Other/(layout)';
+  await start(true);
+  const { path, oDataOptions } = mockRepository.loadCollection.mock.calls[0][0];
+  expect(path).toBe(site);
+  expect(oDataOptions.query).toContain(`${site}/(layout)`);
+  expect(oDataOptions.query).not.toContain('/Root/Content/(layout)');
+  expect(oDataOptions.query).not.toContain('/Other/');
+  expect(useSnStore.getState().page.Id).toBe(101);
+});
+
+it('preserves inherited layout lookup for ordinary applications', async () => {
+  await start();
+  const { path, oDataOptions } = mockRepository.loadCollection.mock.calls[0][0];
+  expect(path).toBe('/Root/Content');
+  expect(oDataOptions.query).toContain('/Root/Content/(layout)');
 });

@@ -34,6 +34,9 @@
     "test:packaging": "node --test tests/site-packages.test.mjs tests/verify-site-build.test.mjs tests/consumer-tools.test.mjs tests/measurement.test.mjs tests/initial-reader-header.test.mjs",
     "build:showcase": "node showcase/build.cjs",
     "preview:showcase": "node showcase/preview.cjs",
+    "build:offline": "node showcase/build.cjs --offline",
+    "preview:offline": "node showcase/preview.cjs --offline",
+    "showcase:layout": "node showcase/set-layout.mjs",
     "test:showcase": "node --test showcase/*.test.mjs"
   },
   "eslintConfig": {
