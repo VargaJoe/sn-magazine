@@ -1,3 +1,5 @@
+import { useSnStore } from './components/store/sn-store';
+import * as measurement from './measurement';
 import React, { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
@@ -21,6 +23,67 @@ describe('resolved page analytics', () => {
   let observedDescriptions;
   const originalDataPath = process.env.REACT_APP_DATA_PATH;
   const originalActEnvironment = global.IS_REACT_ACT_ENVIRONMENT;
+
+  test('the shared tracker observes a grant and a withdrawal on the current resolved page', async () => {
+    const sync = jest.spyOn(measurement, 'syncMeasurement').mockImplementation(() => {});
+    try {
+      await render(article);
+      act(() => useSnStore.getState().setMeasurementConsent(true));
+      expect(sync).toHaveBeenLastCalledWith(window, true, article);
+      act(() => useSnStore.getState().setMeasurementConsent(false));
+      expect(sync).toHaveBeenLastCalledWith(window, false, article);
+    } finally { sync.mockRestore(); }
+  });
+
+  test('StrictMode and consent changes forward the current view once and stop on withdrawal', async () => {
+    const original = process.env;
+    const origin = 'https://reader.example';
+    process.env = { ...original, REACT_APP_SITE_HOST: origin, REACT_APP_SN_GTM_ID: 'GTM-' + 'X'.repeat(7) };
+    const browser = {
+      document: document.implementation.createHTMLDocument(),
+      location: { origin, pathname: '/books/review', reload: jest.fn() },
+      dataLayer: window.dataLayer,
+    };
+    const deliver = measurement.syncMeasurement;
+    const sync = jest.spyOn(measurement, 'syncMeasurement').mockImplementation(
+      (_, allowed, item) => deliver(browser, allowed, item)
+    );
+    try {
+      useSnStore.setState({ measurementConsent: undefined });
+      await render(article);
+      expect(browser.document.scripts).toHaveLength(0);
+      act(() => useSnStore.getState().setMeasurementConsent(true));
+      await render({ ...article });
+      expect(browser.document.scripts).toHaveLength(1);
+      expect(browser.snMeasurementLayer.filter(x => x.event === 'react_page_view')).toEqual([window.dataLayer[0]]);
+      act(() => useSnStore.getState().setMeasurementConsent(false));
+      expect(browser.location.reload).toHaveBeenCalledTimes(1);
+      expect(browser.snMeasurementLayer.at(-1)[2].analytics_storage).toBe('denied');
+    } finally {
+      sync.mockRestore();
+      process.env = original;
+    }
+  });
+
+  test('a preview uses the configured canonical origin without forwarding a granted view to Google', async () => {
+    const original = process.env;
+    const origin = 'https://reader.example';
+    process.env = { ...original, REACT_APP_SITE_HOST: origin, REACT_APP_SN_GTM_ID: '' };
+    try {
+      useSnStore.setState({ measurementConsent: true });
+      await render(article, '/books/review?q=example#part');
+      const canonical = document.querySelectorAll('link[rel="canonical"]');
+      expect(canonical).toHaveLength(1);
+      expect(canonical[0].href).toBe(origin + '/books/review');
+      expect(document.querySelector('meta[property="og:url"]').content).toBe(canonical[0].href);
+      expect(window.dataLayer).toHaveLength(1);
+      expect(window.snMeasurementLayer).toBeUndefined();
+      expect(document.querySelector('script[src*="googletagmanager"]')).toBeNull();
+    } finally {
+      process.env = original;
+      act(() => useSnStore.setState({ measurementConsent: undefined }));
+    }
+  });
 
   function NavigationControl() {
     navigate = useNavigate();

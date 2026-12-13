@@ -104,13 +104,16 @@ describe('magazine reader workflows', () => {
     const editorialRoot = `${siteRoot}/(editorial)`;
     const subject = { Id: 800, Type: 'EditorialItem', Path: `${editorialRoot}/items/one`,
       DisplayName: 'Verified subject', IsListed: true, ItemScope: ['edition'], MediaKind: ['book'] };
+    // A single subject without a listed collection deliberately has no public block.
+    const companion = { ...subject, Id: 802, Path: editorialRoot + '/items/two', DisplayName: 'Companion work' };
     const link = { Id: 801, Type: 'EditorialAnnotation', Path: `${editorialRoot}/annotation`,
-      Target: [current], Items: [subject] };
+      Target: [current], Items: [subject, companion] };
     state = { ...state, root: siteRoot, context: current, stories: [current, legacyMatch], articles: [current, legacyMatch],
       annotations: [annotation(1, { Series: 'Legacy-only series', SequenceNumber: 99 })],
-      editorial: createEditorialLayer({ root: siteRoot, editorialRoot, items: [subject], annotations: [link], articles: [current, legacyMatch] }) };
+      editorial: createEditorialLayer({ root: siteRoot, editorialRoot, items: [subject, companion], annotations: [link], articles: [current, legacyMatch] }) };
     await render(<MagazineArticle />);
     expect(container.textContent).toContain('Verified subject');
+    expect(container.textContent).toContain('Companion work');
     expect(container.textContent).not.toContain('Legacy-only series');
     expect(container.querySelector('.rm-series-box:not(.rm-editorial-article)')).toBeNull();
     expect(container.textContent).not.toContain('Ha ez tetszett');

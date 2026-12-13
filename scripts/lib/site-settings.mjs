@@ -49,3 +49,19 @@ export function itemUrl(api, path, action = '') {
   const name = path.slice(split + 1).replace(/'/g, "''");
   return new URL(`${api}/OData.svc${encodePath(parent)}('${encodeSegment(name)}')${action ? `/${action}` : ''}`);
 }
+
+// Only this public, validated container identifier is exposed to the client.
+// Do not forward arbitrary site settings into the browser.
+export function measurementEnvironment(env) {
+  const disabled = { REACT_APP_SN_GTM_ID: '' };
+  if (env.CONTEXT !== 'production') return disabled;
+  const id = env.SN_GTM_CONTAINER_ID?.trim();
+  if (!id) return disabled;
+  if (!/^GTM-[A-Z0-9]+$/.test(id)) throw Error('Invalid production GTM container ID');
+  const host = configuredUrl(env.REACT_APP_SITE_HOST);
+  if (host.origin !== env.REACT_APP_SITE_HOST || host.protocol !== 'https:' ||
+      host.hostname.endsWith('.netlify.app') || host.hostname === 'localhost') {
+    throw Error('Analytics requires the canonical HTTPS origin');
+  }
+  return { REACT_APP_SN_GTM_ID: id };
+}
