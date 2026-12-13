@@ -1,0 +1,27 @@
+name: Engine CI
+on:
+  pull_request:
+  push:
+    branches: ['main', 'develop', 'develop/review-site', 'feature/**', 'fix/**']
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- --watchAll=false --runInBand
+        env:
+          CI: 'true'
+      - run: npm run test:packaging
+      - run: npm run test:sitemap
+      - run: pwsh -NoProfile -File ./tests/schema-package.ps1
+      - run: npm run build:showcase
+      - run: npm run test:showcase
+      - run: npm run build:offline

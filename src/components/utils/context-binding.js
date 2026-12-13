@@ -5,6 +5,19 @@ import { useSnStore } from "../store/sn-store";
 // Global cache for binded contexts
 const contextCache = new Map();
 
+// Native SmartFolders own their query. For ordinary folders keep the
+// context itself in the result alongside the requested children.
+export function bindingQuery({ content, contextPath, level }, widget) {
+  if (content?.Type === 'SmartFolder') return undefined;
+  if (level === 'deep') return widget?.ContentQuery || '';
+  if (!contextPath) return undefined;
+  const path = contextPath.replace(/'/g, "\\'");
+  if (level === 'none') return `+Path:'${path}'`;
+  const filter = widget?.ContentQuery || '';
+  if (!level || level === 'child') return `(${filter} +InFolder:'${path}') Path:'${path}'`;
+  return undefined;
+}
+
 export function useBindedContext(props, withChildren) {
   const repo = useRepository();
   const context = useSnStore((state) => state.context);
@@ -107,26 +120,8 @@ export function useBindedContext(props, withChildren) {
       metadata: 'no'
     }
 
-    // when context is a smartfolder we must not use query as it would use InTree and smartfolder's own query would be busted
-    if (contextObj.content.Type !== 'SmartFolder') {
-      if (contextObj.level === undefined 
-        || contextObj.level === null        
-        || contextObj.level === 'child'
-        || contextObj.level === '') {
-
-        if (widget !== undefined && widget.ContentQuery !== undefined) {
-          options.query = widget.ContentQuery
-        } else {
-          options.query = ''
-        }
-
-        // only first level children
-        options.query += `(${options.query} +InFolder:'${contextObj.contextPath}') Path:'${contextObj.contextPath}'`
-      } else if (contextObj.level === 'deep') {
-        // get deep descendants
-        options.query = widget.ContentQuery || ''
-      }
-    } 
+    const query = bindingQuery(contextObj, widget);
+    if (query !== undefined) options.query = query;
 
     if (widget !== undefined && widget?.Expand !== null && widget?.Expand !== '') {
       options.expand += ','+widget.Expand
