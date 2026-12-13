@@ -100,6 +100,19 @@ test('XML-escapes URL origin characters accepted by the URL parser', async () =>
   assert.doesNotMatch(xml, /<loc>[^<]*&(?!amp;|quot;|apos;|lt;|gt;)/);
 });
 
+test('excludes published content and navigation pages explicitly marked noindex', async () => {
+  const api = repository([page([
+    entry(''),
+    entry('/news', { MetaRobots: 'noindex, follow' }),
+    entry('/article', { PublishDate: '2025-04-04T00:00:00Z', MetaRobots: 'NOINDEX, NOFOLLOW' }),
+    entry('/none', { MetaRobots: 'none' }),
+    entry('/indexable', { MetaRobots: 'index, nofollow' }),
+  ])]);
+  const report = await generateSitemapReport(ENV, api.fetchImpl);
+  assert.deepEqual(urls(report.xml), ['https://magazine.example/', 'https://magazine.example/indexable']);
+  assert.deepEqual(report.excluded.map(node => node.reason), ['noindex', 'noindex', 'noindex']);
+});
+
 test('excludes hidden content, technical types and parenthesized repository branches', async () => {
   const excluded = [
     entry('/hidden-boolean', { Hidden: true }),
@@ -477,7 +490,7 @@ test('real HTTP fetch remains anonymous and reads every server-capped page throu
     assert.equal(request.headers.accept, 'application/json');
     const query = request.url.searchParams.get('query');
     const isHidden = query.includes('+Hidden:1');
-    assert.equal(request.url.searchParams.get('$select'), isHidden ? 'Id,Path,Type,Hidden,IsFolder' : 'Id,Path,Type,Hidden,IsFolder,ModificationDate,PublishDate,DisplayZone,Url');
+    assert.equal(request.url.searchParams.get('$select'), isHidden ? 'Id,Path,Type,Hidden,IsFolder' : 'Id,Path,Type,Hidden,IsFolder,ModificationDate,PublishDate,MetaRobots,DisplayZone,Url');
     assert.equal(request.url.searchParams.get('$inlinecount'), 'allpages');
     assert.equal(request.url.searchParams.get('metadata'), 'no');
     assert.equal(request.url.searchParams.get('enableautofilters'), isHidden ? 'false' : 'true');
