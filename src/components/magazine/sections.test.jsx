@@ -5,7 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { useMagazine } from './provider';
 import { publishedItems } from './model';
 import { createEditorialLayer } from './editorial-layer';
-import { MagazineArchive, MagazineArticle, MagazineBooks, MagazineNews, MagazineStart, MagazineCollections, MagazineCategory, editorialRecommendations } from './sections';
+import { useEditorialContent } from '../editorial/repository';
+import { MagazineNavigation, MagazineArchive, MagazineArticle, MagazineBooks, MagazineNews, MagazineStart, MagazineCollections, MagazineCategory, editorialRecommendations } from './sections';
 import DisqusCommentsWidget from '../widgets/manual-plugin-disqus';
 
 jest.mock('./provider', () => ({
@@ -64,6 +65,20 @@ describe('magazine reader workflows', () => {
     for (const [key, value] of Object.entries({ REACT_APP_DATA_PATH: originalEnv.root,
       REACT_APP_DISQUS_SHORTNAME: originalEnv.comments, REACT_APP_API_URL: originalEnv.api })) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+
+  test('selecting the current route collapses the reader menu', async () => {
+    useEditorialContent.mockReturnValue({ items: [{ Id: 41, Url: '/', DisplayName: 'Home' }] });
+    try {
+      await render(<MagazineNavigation widget={{ PortletZone: 'header' }} />);
+      const toggle = container.querySelector('.rm-menu-toggle');
+      await click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      await click(container.querySelector('#reader-navigation [aria-current="page"]'));
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    } finally {
+      useEditorialContent.mockReturnValue({ items: [], loading: false });
     }
   });
 

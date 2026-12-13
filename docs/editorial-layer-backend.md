@@ -1,4 +1,31 @@
-# Optional editorial backend (local pilot)
+# Editorial backend
+
+## Stock SenseNet schema package
+
+From a Git checkout with PowerShell 7, Git and tar, generate a package
+under `temp/sensenet-schema/`. Inputs come from the committed revision
+(`HEAD` by default, or pass `-Revision` with the full commit hash).
+
+```powershell
+# Fresh repository with no custom reader types
+./deploy/New-SenseNetSchemaPackage.ps1
+
+# Repository with the base widget types already installed
+./deploy/New-SenseNetSchemaPackage.ps1 -ExistingLayoutCtd ./temp/current-layout.xml
+```
+
+The fresh package has ten types. An upgrade takes the existing Layout XML
+and exports six types. It preserves compatible fields, adds a missing
+`Stylesheets` reference and rejects incompatible definitions. The five
+editorial definitions use native Folder or GenericContent handlers.
+`EditorialMembership.Item` keeps its distinct storage binding.
+Inspect `schema-package.json` and the generated CTDs before a separate
+import. Generation is local and never connects to or mutates a server.
+
+## Optional .NET extension
+
+The following local pilot uses extension handlers. Keep this installation
+path separate from the stock package above.
 
 The editorial v0.2 layer adds three `GenericContent` CTDs: `EditorialItem`,
 `EditorialCollection`, and `EditorialMembership`. `EditorialAnnotation` remains

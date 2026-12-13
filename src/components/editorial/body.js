@@ -42,6 +42,7 @@ export function articleBody(value) {
 export function articleTeaser(value, limit = 220) {
   const template = document.createElement('template');
   template.innerHTML = articleBody(value);
+  template.content.querySelectorAll('br').forEach(node => node.replaceWith(' '));
   const paragraph = [...template.content.querySelectorAll('p')].map(node => node.textContent.replace(/\s+/g, ' ').trim()).find(text => text.length >= 30);
   if (!paragraph) return '';
   return paragraph.length <= limit ? paragraph : paragraph.slice(0, limit).replace(/\s+\S*$/, '') + '…';

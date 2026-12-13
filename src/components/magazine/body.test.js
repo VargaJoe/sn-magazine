@@ -89,3 +89,9 @@ describe('article rich text boundary', () => {
     expect(articleBody('')).toBe('');
   });
 });
+
+test('teasers preserve boundaries at line breaks without changing authored markup', () => {
+  const body = '<p>The first sentence ends here.<br><br>The next one starts here.</p>';
+  expect(articleTeaser(body)).toBe('The first sentence ends here. The next one starts here.');
+  expect(articleBody(body)).toContain('<br><br>');
+});

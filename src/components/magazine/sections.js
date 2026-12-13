@@ -25,7 +25,7 @@ export function MagazineNavigation(props) {
   useEffect(() => { setOpen(false); }, [location.pathname]);
   const links = data.items.filter(item => safeLink(item.Url));
   const list = <ul className={footer ? 'rm-footer-links' : 'rm-nav-list'}>{links.map(item => <li key={item.Id}>
-    <SmartLink href={item.Url} aria-current={item.Url === location.pathname ? 'page' : undefined}>{plainText(item.DisplayName)}</SmartLink>
+    <SmartLink href={item.Url} onClick={() => setOpen(false)} aria-current={item.Url === location.pathname ? 'page' : undefined}>{plainText(item.DisplayName)}</SmartLink>
   </li>)}</ul>;
   if (footer) return <nav aria-label={plainText(props.widget.Title)}><h2>{plainText(props.widget.Title)}</h2>{list}<Status {...data} /></nav>;
   const navigation = <>

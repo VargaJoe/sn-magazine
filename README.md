@@ -5,14 +5,46 @@ repository stylesheets, SEO, error handling and sanitization are shared. Site
 modules, themes, artwork and application configuration live in independent
 application repositories.
 
+## Interactive example
+
+[Távlat](showcase/) is a Hungarian sample magazine. It uses the engine's
+`PageWrapper`, component registry, editorial layout and widgets, stylesheet
+loader and article sanitization. A read-only in-memory adapter supplies
+sample content and layout records. No backend, account, analytics or
+environment file is needed. This example does not exercise a live OData API.
+
+```sh
+npm ci
+npm run build:showcase
+npm run test:showcase
+npm run preview:showcase
+```
+
+Open [the local reader](http://127.0.0.1:4187/). Use **Felépítés** to
+inspect the layout and switch the lead story, list and theme. Open an
+article, reload its URL, and use the category links. Changes last until
+the page is reloaded. Restart the preview after rebuilding the bundle.
+
+For a separate Netlify site connect this repository and use the root
+`netlify.toml`. Build with `npm run build:showcase` and publish only
+`build/showcase`. Direct routes fall back to the reader. A missing article
+shows the client-side missing-page view with HTTP 200. The publish directory
+and demo sources are excluded from the engine package. Keep application
+build settings and domains in the application repositories.
+
+See [development and releases](docs/development-workflow.md) for branch
+ownership and the transition to the two permanent branches.
+
 ## Engine development
 
-Use the Node version in `.nvmrc`, then:
+Use the Node version in `.nvmrc`, then run the checks below.
 
 ```sh
 npm ci
 npm test -- --watchAll=false --runInBand
 npm run test:packaging
+npm run test:sitemap
+pwsh -NoProfile -File ./tests/schema-package.ps1
 ```
 
 `.npmrc` retains the legacy peer-dependency mode required by the existing React
@@ -32,7 +64,7 @@ tests in that namespace, and `.env.example` with public browser configuration.
 An ignored `.env` can override public values. Writer credentials belong in a
 separate local repository runtime and never enter the frontend configuration.
 
-Run from the application root:
+Run the following commands from the application root.
 
 ```sh
 node node_modules/@vargajoe/sn-magazine-engine/scripts/run-site.mjs --manifest src/sites/my-blog/site.json

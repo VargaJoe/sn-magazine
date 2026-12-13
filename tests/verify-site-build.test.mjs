@@ -7,6 +7,7 @@ import {spawnSync} from 'node:child_process';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
 async function fixture(t){
+  await fs.mkdir(path.resolve('temp'), {recursive:true});
   const root=await fs.mkdtemp(path.resolve('temp/serving-gate-'));
   t.after(async()=>{assert.ok(root.startsWith(path.resolve('temp')+path.sep));await fs.rm(root,{recursive:true,force:true});});
   const build=path.join(root,'temp/run/build'),evidence=path.join(root,'temp/run/evidence');

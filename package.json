@@ -31,7 +31,10 @@
     "sitemap:update": "node scripts/update-sitemap.mjs",
     "sitemap:compare": "node scripts/compare-sitemap.mjs",
     "eject": "react-scripts eject",
-    "test:packaging": "node --test tests/site-packages.test.mjs tests/verify-site-build.test.mjs tests/consumer-tools.test.mjs tests/measurement.test.mjs"
+    "test:packaging": "node --test tests/site-packages.test.mjs tests/verify-site-build.test.mjs tests/consumer-tools.test.mjs tests/measurement.test.mjs tests/initial-reader-header.test.mjs",
+    "build:showcase": "node showcase/build.cjs",
+    "preview:showcase": "node showcase/preview.cjs",
+    "test:showcase": "node --test showcase/*.test.mjs"
   },
   "eslintConfig": {
     "extends": [
@@ -69,7 +72,6 @@
     "public/logo512.png",
     "public/manifest.json",
     "public/robots.txt",
-    "public/template.html",
     "scripts/build-site.mjs",
     "scripts/export-engine.mjs",
     "scripts/lib/build-routing.mjs",
@@ -82,8 +84,6 @@
     "scripts/test-site.mjs",
     "scripts/verify-site-build.mjs",
     "src/AnalyticsTracker.jsx",
-    "src/App-Custom.css",
-    "src/App.css",
     "src/App.js",
     "src/app-provider.js",
     "src/component-loaders.js",
@@ -189,9 +189,7 @@
     "src/features/translation-reading/repository.js",
     "src/features/translation-reading/sections.js",
     "src/images/logo.png",
-    "src/index.css",
     "src/index.js",
-    "src/logo.svg",
     "src/navigation.js",
     "src/measurement.js",
     "src/page-load.js",
@@ -200,5 +198,11 @@
     "src/presentation/page-stylesheets.js",
     "src/presentation/widget-metadata.js",
     "src/reportWebVitals.js"
-  ]
+  ],
+  "devDependencies": {
+    "@babel/core": "7.23.2",
+    "@babel/preset-react": "7.22.15",
+    "babel-loader": "8.3.0",
+    "webpack": "5.105.0"
+  }
 }

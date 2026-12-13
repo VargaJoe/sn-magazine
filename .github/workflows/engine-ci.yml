@@ -2,7 +2,7 @@ name: Engine CI
 on:
   pull_request:
   push:
-    branches: ['feature/**', 'develop/review-site']
+    branches: ['main', 'develop', 'develop/review-site', 'feature/**', 'fix/**']
 permissions:
   contents: read
 jobs:
@@ -20,3 +20,7 @@ jobs:
         env:
           CI: 'true'
       - run: npm run test:packaging
+      - run: npm run test:sitemap
+      - run: pwsh -NoProfile -File ./tests/schema-package.ps1
+      - run: npm run build:showcase
+      - run: npm run test:showcase

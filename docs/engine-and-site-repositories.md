@@ -1,8 +1,9 @@
 # Independent engine and applications
 
 The public repository contains only the reusable engine, optional generic
-features, schema, neutral tests and build tooling. Applications are independent
-private Git repositories, not forks or source copies of the engine.
+features, schema, neutral tests, build tooling and a standalone sample reader.
+The sample stays outside the SDK and npm file list. Applications have their
+own Git repositories.
 
 Each application pins an immutable engine Git commit in package.json and its own
 package-lock.json. A normal clean npm ci installs the engine and one dependency

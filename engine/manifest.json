@@ -8,14 +8,6 @@
       "target": "src/AnalyticsTracker.jsx"
     },
     {
-      "source": "src/App-Custom.css",
-      "target": "src/App-Custom.css"
-    },
-    {
-      "source": "src/App.css",
-      "target": "src/App.css"
-    },
-    {
       "source": "src/App.js",
       "target": "src/App.js"
     },
@@ -366,16 +358,8 @@
       "target": "src/images/logo.png"
     },
     {
-      "source": "src/index.css",
-      "target": "src/index.css"
-    },
-    {
       "source": "src/index.js",
       "target": "src/index.js"
-    },
-    {
-      "source": "src/logo.svg",
-      "target": "src/logo.svg"
     },
     {
       "source": "src/navigation.js",
@@ -598,10 +582,6 @@
     {
       "source": "public/robots.txt",
       "target": "public/robots.txt"
-    },
-    {
-      "source": "public/template.html",
-      "target": "public/template.html"
     }
   ],
   "tooling": [
